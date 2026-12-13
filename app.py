@@ -46,10 +46,6 @@ st.write(
     "a prediction using the trained Random Forest model."
 )
 
-st.info(
-    f"Selected Model: {bundle['selected_name']} | "
-    f"Decision Threshold: {THRESHOLD:.3f}"
-)
 
 st.divider()
 
@@ -469,14 +465,3 @@ if submitted:
 
 st.divider()
 
-st.caption(
-    "Alzheimer's Disease Classification | "
-    "Machine Learning Deployment using Streamlit"
-)
-
-st.warning(
-    "Educational and research demonstration only. "
-    "This model is not a clinical diagnostic tool and "
-    "must not be used to diagnose Alzheimer's disease "
-    "or make medical decisions."
-)
