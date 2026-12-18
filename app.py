@@ -20,7 +20,7 @@ st.set_page_config(
 
 @st.cache_resource
 def load_model():
-    bundle = joblib.load("alzheimers_selected_model.joblib")
+    bundle = joblib.load("alzheimers_best_of_four.joblibs")
     return bundle
 
 try:
