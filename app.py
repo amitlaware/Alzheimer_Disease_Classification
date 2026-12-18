@@ -64,7 +64,6 @@ st.divider()
 
 with st.form("patient_form"):
 
-    st.info("Demo mode: prefilled with synthetic test values. These values are for testing the app only, not for assessing a real patient.")
 
     st.subheader("1. Demographic Information")
 
