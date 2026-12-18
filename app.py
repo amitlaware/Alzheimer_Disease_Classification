@@ -70,7 +70,7 @@ with st.form("patient_form"):
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        age = st.slider("Age", 60, 90, 88)
+        age = st.slider("Age", 40, 90, 88)
 
     with col2:
         gender = st.selectbox(
