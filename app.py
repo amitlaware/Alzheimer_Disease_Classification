@@ -1,8 +1,8 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
 import joblib
+from pathlib import Path
 
 # --------------------------------------------------
 # 1. PAGE CONFIGURATION
@@ -20,7 +20,13 @@ st.set_page_config(
 
 @st.cache_resource
 def load_model():
-    bundle = joblib.load("alzheimers_best_of_four.joblib")
+    model_path = Path(__file__).parent / "alzheimers_best_of_four.joblib"
+    if not model_path.exists():
+        raise FileNotFoundError(
+            f"Model file not found: {model_path.name}. "
+            "Keep the model file in the same folder as app.py."
+        )
+    bundle = joblib.load(model_path)  # type: ignore
     return bundle
 
 try:
@@ -29,6 +35,8 @@ try:
     model = bundle["model"]
     FEATURES = bundle["features"]
     THRESHOLD = float(bundle["threshold"])
+    if not hasattr(model, "predict_proba"):
+        raise TypeError("The saved model does not support predict_proba().")
 
 except Exception as e:
     st.error(f"Unable to load model: {e}")
@@ -43,7 +51,7 @@ st.title("🧠 Alzheimer's Disease Classification")
 
 st.write(
     "Enter patient information below to generate "
-    "a prediction using the trained Random Forest model."
+    "a prediction using the trained XGBoost classification pipeline."
 )
 
 
