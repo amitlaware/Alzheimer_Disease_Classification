@@ -4,316 +4,113 @@ import numpy as np
 import joblib
 from pathlib import Path
 
-# --------------------------------------------------
-# 1. PAGE CONFIGURATION
-# --------------------------------------------------
+st.set_page_config(page_title="Alzheimer's Classification", page_icon="🧠", layout="wide")
 
-st.set_page_config(
-    page_title="Alzheimer's Disease Classification",
-    page_icon="🧠",
-    layout="wide"
-)
-
-# --------------------------------------------------
-# 2. LOAD SAVED MODEL BUNDLE
-# --------------------------------------------------
+MODEL_PATH = Path(__file__).with_name("alzheimers_best_of_four.joblib")
 
 @st.cache_resource
-def load_model():
-    model_path = Path(__file__).parent / "alzheimers_best_of_four.joblib"
-    if not model_path.exists():
-        raise FileNotFoundError(
-            f"Model file not found: {model_path.name}. "
-            "Keep the model file in the same folder as app.py."
-        )
-    bundle = joblib.load(model_path)  # type: ignore
-    return bundle
+def load_bundle():
+    return joblib.load(MODEL_PATH)
 
-try:
-    bundle = load_model()
+st.title("🧠 Alzheimer's Classification")
+st.caption("Enter the patient information below to generate a prediction.")
 
-    model = bundle["model"]
-    FEATURES = bundle["features"]
-    THRESHOLD = float(bundle["threshold"])
-    if not hasattr(model, "predict_proba"):
-        raise TypeError("The saved model does not support predict_proba().")
-
-except Exception as e:
-    st.error(f"Unable to load model: {e}")
+if not MODEL_PATH.exists():
+    st.error(f"Model file not found: {MODEL_PATH.name}. Keep it in the same folder as app.py.")
     st.stop()
 
-
-# --------------------------------------------------
-# 3. APPLICATION HEADER
-# --------------------------------------------------
-
-st.title("🧠 Alzheimer's Disease Classification")
-
-st.write(
-    "Enter patient information below to generate "
-    "a prediction using the trained XGBoost classification pipeline."
-)
-
-
-st.divider()
-
-
-# --------------------------------------------------
-# 4. PATIENT INPUT FORM
-# --------------------------------------------------
+try:
+    bundle = load_bundle()
+    model = bundle["model"]
+    features = bundle["features"]
+    threshold = float(bundle.get("threshold", 0.5))
+except Exception as exc:
+    st.error("Could not load the model. Install the same library versions used when the model was saved.")
+    st.code(str(exc))
+    st.stop()
 
 with st.form("patient_form"):
-
-
-    st.subheader("1. Demographic Information")
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        age = st.slider("Age", 40, 90, 88)
-
-    with col2:
-        gender = st.selectbox(
-            "Gender",
-            options=[0, 1],
-            format_func=lambda x: {
-                0: "Male",
-                1: "Female"
-            }[x]
-        )
-
-    with col3:
-        ethnicity = st.selectbox(
-            "Ethnicity",
-            options=[0, 1, 2, 3],
-            format_func=lambda x: {
-                0: "Caucasian",
-                1: "African American",
-                2: "Asian",
-                3: "Other"
-            }[x]
-        )
-
-    education = st.selectbox(
-        "Education Level",
-        options=[0, 1, 2, 3],
-        format_func=lambda x: {
-            0: "None",
-            1: "High School",
-            2: "Bachelor's",
-            3: "Higher Education"
-        }[x]
-    )
+    st.subheader("Demographic information")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        age = st.number_input("Age (years)", min_value=60, max_value=90, value=70)
+        gender = st.selectbox("Gender code", [0, 1], format_func=lambda x: f"{x}")
+    with c2:
+        ethnicity = st.selectbox("Ethnicity code", [0, 1, 2, 3])
+        education = st.selectbox("Education level code", [0, 1, 2, 3])
+    with c3:
+        smoking = st.selectbox("Smoking", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
+        family_history = st.selectbox("Family history of Alzheimer's", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
 
     st.divider()
-
-    # ----------------------------------------------
-    # 5. LIFESTYLE INFORMATION
-    # ----------------------------------------------
-
-    st.subheader("2. Lifestyle Information")
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        bmi = st.number_input(
-            "BMI",
-            min_value=15.0,
-            max_value=40.0,
-            value=23.0
-        )
-
-        smoking = st.selectbox("Smoking", [0, 1], index=1)
-
-        alcohol = st.number_input(
-            "Alcohol Consumption",
-            min_value=0.0,
-            max_value=20.0,
-            value=10.0
-        )
-
-    with col2:
-        physical_activity = st.number_input(
-            "Physical Activity (hours)",
-            min_value=0.0,
-            max_value=10.0,
-            value=1.0
-        )
-
-        diet_quality = st.number_input(
-            "Diet Quality",
-            min_value=0.0,
-            max_value=10.0,
-            value=2.0
-        )
-
-        sleep_quality = st.number_input(
-            "Sleep Quality",
-            min_value=4.0,
-            max_value=10.0,
-            value=4.0
-        )
+    st.subheader("Lifestyle and health measurements")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        bmi = st.number_input("BMI", 10.0, 60.0, 25.0, 0.1)
+        alcohol = st.number_input("Alcohol consumption", 0.0, 20.0, 5.0, 0.1)
+        physical = st.number_input("Physical activity", 0.0, 10.0, 5.0, 0.1)
+        diet = st.number_input("Diet quality", 0.0, 10.0, 5.0, 0.1)
+    with c2:
+        sleep = st.number_input("Sleep quality", 0.0, 10.0, 9.0, 0.1)
+        systolic = st.number_input("Systolic BP (mmHg)", 70, 250, 120)
+        diastolic = st.number_input("Diastolic BP (mmHg)", 40, 150, 80)
+        total_chol = st.number_input("Total cholesterol", 50.0, 500.0, 200.0, 0.1)
+    with c3:
+        ldl = st.number_input("LDL cholesterol", 10.0, 400.0, 100.0, 0.1)
+        hdl = st.number_input("HDL cholesterol", 5.0, 150.0, 50.0, 0.1)
+        triglycerides = st.number_input("Triglycerides", 20.0, 1000.0, 150.0, 0.1)
 
     st.divider()
-
-    # ----------------------------------------------
-    # 6. MEDICAL HISTORY
-    # ----------------------------------------------
-
-    st.subheader("3. Medical History")
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        family_history = st.selectbox(
-            "Family History of Alzheimer's",
-            [0, 1], index=1
-        )
-
-        cardiovascular = st.selectbox(
-            "Cardiovascular Disease",
-            [0, 1], index=1
-        )
-
-        diabetes = st.selectbox("Diabetes", [0, 1], index=1)
-
-        depression = st.selectbox("Depression", [0, 1], index=1)
-
-        head_injury = st.selectbox("Head Injury", [0, 1], index=1)
-
-        hypertension = st.selectbox("Hypertension", [0, 1], index=1)
-
-    with col2:
-        systolic_bp = st.number_input(
-            "Systolic Blood Pressure",
-            min_value=35.0,
-            max_value=250.0,
-            value=160.0
-        )
-
-        diastolic_bp = st.number_input(
-            "Diastolic Blood Pressure",
-            min_value=30.0,
-            max_value=180.0,
-            value=95.0
-        )
-
-        cholesterol_total = st.number_input(
-            "Total Cholesterol",
-            min_value=0.0,
-            max_value=500.0,
-            value=250.0
-        )
-
-        cholesterol_ldl = st.number_input(
-            "LDL Cholesterol",
-            min_value=0.0,
-            max_value=500.0,
-            value=170.0
-        )
-
-    with col3:
-        cholesterol_hdl = st.number_input(
-            "HDL Cholesterol",
-            min_value=0.0,
-            max_value=250.0,
-            value=35.0
-        )
-
-        cholesterol_triglycerides = st.number_input(
-            "Triglycerides",
-            min_value=0.0,
-            max_value=1000.0,
-            value=250.0
-        )
+    st.subheader("Medical history")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        cardiovascular = st.selectbox("Cardiovascular disease", [0, 1], key="cvd", format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
+        diabetes = st.selectbox("Diabetes", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
+    with c2:
+        depression = st.selectbox("Depression", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
+        head_injury = st.selectbox("Head injury", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
+    with c3:
+        hypertension = st.selectbox("Hypertension", [0, 1], format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
 
     st.divider()
-
-    # ----------------------------------------------
-    # 7. COGNITIVE AND FUNCTIONAL INFORMATION
-    # ----------------------------------------------
-
-    st.subheader("4. Cognitive and Functional Assessment")
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        mmse = st.number_input(
-            "MMSE Score",
-            min_value=0.0,
-            max_value=30.0,
-            value=5.0
-        )
-
-        functional_assessment = st.number_input(
-            "Functional Assessment",
-            min_value=0.0,
-            max_value=10.0,
-            value=1.0
-        )
-
-    with col2:
-        adl = st.number_input(
-            "ADL Score",
-            min_value=0.0,
-            max_value=10.0,
-            value=1.0
-        )
-
-        memory_complaints = st.selectbox(
-            "Memory Complaints",
-            [0, 1], index=1
-        )
-
-        behavioral_problems = st.selectbox(
-            "Behavioral Problems",
-            [0, 1], index=1
-        )
-
-    with col3:
-        confusion = st.selectbox("Confusion", [0, 1], index=1)
-
-        disorientation = st.selectbox(
-            "Disorientation",
-            [0, 1], index=1
-        )
-
-        personality_changes = st.selectbox(
-            "Personality Changes",
-            [0, 1], index=1
-        )
-
-        difficulty_tasks = st.selectbox(
-            "Difficulty Completing Tasks",
-            [0, 1], index=1
-        )
-
-        forgetfulness = st.selectbox(
-            "Forgetfulness",
-            [0, 1], index=1
-        )
+    st.subheader("Cognitive and functional measurements")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        mmse = st.number_input("MMSE", 0.0, 30.0, 20.0, 0.1)
+        functional = st.number_input("Functional assessment", 0.0, 10.0, 4.0, 0.1)
+    with c2:
+        adl = st.number_input("ADL", 0.0, 10.0, 5.0, 0.1)
+    with c3:
+        st.caption("Enter the recorded symptom indicators below.")
 
     st.divider()
+    st.subheader("Symptom indicators")
+    symptom_labels = [
+        ("Memory complaints", "memory"), ("Behavioral problems", "behavior"),
+        ("Confusion", "confusion"), ("Disorientation", "disorientation"),
+        ("Personality changes", "personality"),
+        ("Difficulty completing tasks", "tasks"), ("Forgetfulness", "forgetfulness")
+    ]
+    symptom_values = {}
+    cols = st.columns(4)
+    for i, (label, key) in enumerate(symptom_labels):
+        with cols[i % 4]:
+            symptom_values[key] = st.selectbox(label, [0, 1], key=f"sym_{key}",
+                format_func=lambda x: "No (0)" if x == 0 else "Yes (1)")
 
-    submitted = st.form_submit_button(
-        "Predict Alzheimer's Risk",
-        use_container_width=True
-    )
-
-
-# --------------------------------------------------
-# 8. FEATURE ENGINEERING
-# --------------------------------------------------
+    submitted = st.form_submit_button("Predict", type="primary", use_container_width=True)
 
 if submitted:
+    age_group = "61_70" if age <= 70 else "71_80" if age <= 80 else "81_90"
+    symptom_count = sum(symptom_values.values())
+    comorbidity_count = sum([cardiovascular, diabetes, depression, head_injury, hypertension])
+    safe_hdl = hdl if hdl != 0 else np.nan
 
-    # Original input features
-
-    input_data = {
+    patient = {
         "Gender": gender,
         "Ethnicity": ethnicity,
         "EducationLevel": education,
-
+        "AgeGroup": age_group,
         "Smoking": smoking,
         "FamilyHistoryAlzheimers": family_history,
         "CardiovascularDisease": cardiovascular,
@@ -321,156 +118,53 @@ if submitted:
         "Depression": depression,
         "HeadInjury": head_injury,
         "Hypertension": hypertension,
-
-        "MemoryComplaints": memory_complaints,
-        "BehavioralProblems": behavioral_problems,
-        "Confusion": confusion,
-        "Disorientation": disorientation,
-        "PersonalityChanges": personality_changes,
-        "DifficultyCompletingTasks": difficulty_tasks,
-        "Forgetfulness": forgetfulness,
-
+        "MemoryComplaints": symptom_values["memory"],
+        "BehavioralProblems": symptom_values["behavior"],
+        "Confusion": symptom_values["confusion"],
+        "Disorientation": symptom_values["disorientation"],
+        "PersonalityChanges": symptom_values["personality"],
+        "DifficultyCompletingTasks": symptom_values["tasks"],
+        "Forgetfulness": symptom_values["forgetfulness"],
         "Age": age,
         "BMI": bmi,
         "AlcoholConsumption": alcohol,
-        "PhysicalActivity": physical_activity,
-        "DietQuality": diet_quality,
-        "SleepQuality": sleep_quality,
-
-        "SystolicBP": systolic_bp,
-        "DiastolicBP": diastolic_bp,
-
-        "CholesterolTotal": cholesterol_total,
-        "CholesterolLDL": cholesterol_ldl,
-        "CholesterolHDL": cholesterol_hdl,
-        "CholesterolTriglycerides": cholesterol_triglycerides,
-
+        "PhysicalActivity": physical,
+        "DietQuality": diet,
+        "SleepQuality": sleep,
+        "SystolicBP": systolic,
+        "DiastolicBP": diastolic,
+        "CholesterolTotal": total_chol,
+        "CholesterolLDL": ldl,
+        "CholesterolHDL": hdl,
+        "CholesterolTriglycerides": triglycerides,
         "MMSE": mmse,
-        "FunctionalAssessment": functional_assessment,
-        "ADL": adl
+        "FunctionalAssessment": functional,
+        "ADL": adl,
+        "PulsePressure": systolic - diastolic,
+        "MeanArterialPressure": (systolic + 2 * diastolic) / 3,
+        "TotalCholesterol_HDL_Ratio": total_chol / safe_hdl,
+        "LDL_HDL_Ratio": ldl / safe_hdl,
+        "SymptomBurdenCount": symptom_count,
+        "ComorbidityCount": comorbidity_count,
     }
 
-    # Create DataFrame
-
-    input_df = pd.DataFrame([input_data])
-
-    # Engineered features
-
-    input_df["PulsePressure"] = (
-        input_df["SystolicBP"] -
-        input_df["DiastolicBP"]
-    )
-
-    input_df["MeanArterialPressure"] = (
-        input_df["SystolicBP"] +
-        2 * input_df["DiastolicBP"]
-    ) / 3
-
-    denominator = input_df["CholesterolHDL"].replace(
-        0, np.nan
-    )
-
-    input_df["TotalCholesterol_HDL_Ratio"] = (
-        input_df["CholesterolTotal"] / denominator
-    )
-
-    input_df["LDL_HDL_Ratio"] = (
-        input_df["CholesterolLDL"] / denominator
-    )
-
-    symptom_cols = [
-        "MemoryComplaints",
-        "BehavioralProblems",
-        "Confusion",
-        "Disorientation",
-        "PersonalityChanges",
-        "DifficultyCompletingTasks",
-        "Forgetfulness"
-    ]
-
-    comorbidity_cols = [
-        "CardiovascularDisease",
-        "Diabetes",
-        "Depression",
-        "HeadInjury",
-        "Hypertension"
-    ]
-
-    input_df["SymptomBurdenCount"] = (
-        input_df[symptom_cols].sum(axis=1)
-    )
-
-    input_df["ComorbidityCount"] = (
-        input_df[comorbidity_cols].sum(axis=1)
-    )
-
-    input_df["AgeGroup"] = pd.cut(
-        input_df["Age"],
-        bins=[0, 60, 70, 80, 90, np.inf],
-        labels=[
-            "60_or_below",
-            "61_70",
-            "71_80",
-            "81_90",
-            "above_90"
-        ],
-        right=True
-    )
-
-    # Arrange features in the exact training order
-
-    input_df = input_df.reindex(columns=FEATURES)
-
-
-    # --------------------------------------------------
-    # 9. MODEL PREDICTION
-    # --------------------------------------------------
-
-    try:
-
-        prediction = model.predict(input_df)[0]
-
-        probabilities = model.predict_proba(input_df)[0]
-
-        positive_class_index = list(model.classes_).index(1)
-
-        probability = probabilities[positive_class_index]
-
-        st.divider()
-
-        st.subheader("5. Prediction Results")
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            if probability >= THRESHOLD:
-                st.error("Higher predicted risk")
-            else:
-                st.success("Lower predicted risk")
-
-        with col2:
-            st.metric(
-                "Predicted probability for class 1",
-                f"{probability:.2%}"
-            )
-
-        st.progress(float(probability))
-
-        st.caption(
-            f"Model class prediction: {prediction} | "
-            f"Decision threshold: {THRESHOLD:.3f}"
-        )
-
-        with st.expander("View model input features"):
-            st.dataframe(input_df.T.rename(columns={0: "Value"}))
-
-    except Exception as e:
-        st.error(f"Prediction error: {e}")
-
-
-# --------------------------------------------------
-# 10. FOOTER
-# --------------------------------------------------
-
-st.divider()
-
+    input_df = pd.DataFrame([patient]).reindex(columns=features)
+    if input_df.isna().any().any():
+        st.error("Some required values are missing or invalid. Please review the inputs.")
+    else:
+        try:
+            probability = float(model.predict_proba(input_df)[0][1])
+            prediction = int(probability >= threshold)
+            st.subheader("Model result")
+            res_col1, res_col2 = st.columns(2)
+            with res_col1:
+                st.metric("Predicted probability (Class 1)", f"{probability:.1%}")
+                st.caption(f"Classification threshold: {threshold:.3f}")
+            with res_col2:
+                if prediction == 1:
+                    st.warning("Classification: **Class 1 (Positive)**")
+                else:
+                    st.success("Classification: **Class 0 (Negative)**")
+        except Exception as exc:
+            st.error("Prediction failed. Check model/library compatibility and input feature definitions.")
+            st.code(str(exc))
