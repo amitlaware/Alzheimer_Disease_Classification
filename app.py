@@ -4,7 +4,7 @@ import numpy as np
 import joblib
 from pathlib import Path
 
-st.set_page_config(page_title="Alzheimer's Classification", page_icon="🧠", layout="wide")
+st.set_page_config(page_title="Alzheimer's Disease Classification", page_icon="🧠", layout="wide")
 
 MODEL_PATH = Path(__file__).with_name("alzheimers_best_of_four.joblib")
 
@@ -12,7 +12,7 @@ MODEL_PATH = Path(__file__).with_name("alzheimers_best_of_four.joblib")
 def load_bundle():
     return joblib.load(MODEL_PATH)
 
-st.title("🧠 Alzheimer's Classification")
+st.title("🧠 Alzheimer's Disease Classification")
 st.caption("Enter the patient information below to generate a prediction.")
 
 if not MODEL_PATH.exists():
